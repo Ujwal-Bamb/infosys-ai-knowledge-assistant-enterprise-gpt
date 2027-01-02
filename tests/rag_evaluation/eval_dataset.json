@@ -1,0 +1,66 @@
+[
+  {
+    "user_input": "What is the maximum number of unused Earned / Privilege Leave days that can be carried forward, and how is it treated at exit?",
+    "reference": "Unused Earned / Privilege Leave (EL/PL) can be carried forward up to a maximum ceiling of 45 days and is fully encashed on Basic Salary at exit."
+  },
+  {
+    "user_input": "How many days of Casual Leave and Sick Leave are employees entitled to per year, and what are the rules for consecutive days?",
+    "reference": "Employees are entitled to 6 working days of Casual Leave (CL) and 6 working days of Sick Leave (SL) per year. CL cannot be carried forward or encashed and cannot exceed 2 days at a stretch without special approval, while SL exceeding 2 consecutive days requires a registered physician medical certificate."
+  },
+  {
+    "user_input": "What are the paternity leave and maternity leave entitlements under the HR policy?",
+    "reference": "Women employees receive 26 weeks (182 days) of paid maternity leave under the Maternity Benefit Act (requiring at least 80 days worked in the past 12 months), or 12 weeks for women with 2 or more children (and 12 weeks adoption leave for a child under 3 months). Married male employees receive 10 working days of paternity leave immediately following childbirth or miscarriage, available twice in service tenure."
+  },
+  {
+    "user_input": "What are the deadlines for declaring a tax regime and submitting investment proofs?",
+    "reference": "Employees must declare their tax regime (Old or New) by April 10 and submit hard or digital investment proofs to Finance by January 5."
+  },
+  {
+    "user_input": "How are cities classified for travel reimbursement, and what is the daily allowance for JL4-JL5 employees?",
+    "reference": "Cities are classified into Class A1 (Bengaluru, Chennai, Delhi, Hyderabad, Kolkata, Mumbai), Class A (Pune, Ahmedabad, Coimbatore, Jaipur, Lucknow, Nagpur, Visakhapatnam), and Class B (all other cities). The maximum Daily Allowance (DA) with bills is INR 1,000/day for JL4-JL5 (and 70% of DA can be claimed without bills)."
+  },
+  {
+    "user_input": "What are the referral bonus amounts based on candidate experience, and when is the reward paid?",
+    "reference": "Referral rewards are paid after the referred external candidate completes 180 days (6 months) in the organization: INR 10,000 for below 5 years experience, INR 15,000 for 5 to 10 years, INR 20,000 for 10 to 15 years, and INR 30,000 for above 15 years experience (excluding HR and JL7+ executives, direct relatives, and candidates already in the HR database within the past 6 months)."
+  },
+  {
+    "user_input": "How long do formal disciplinary warnings stay active on a personnel file?",
+    "reference": "Formal warnings remain active for 6 months for Verbal Warnings, 12 months for First Written Warnings, and 18 months for Final Written Warnings, while gross misconduct results in summary dismissal."
+  },
+  {
+    "user_input": "What are the four document sensitivity classifications and who can access them under the Access Control Policy?",
+    "reference": "The four classifications are Public Use ('All Employees' including external audiences), Internal Use - General ('All Employees' across internal departments), Confidential - Department Restricted ('Department Only' plus Admin role), and Highly Confidential - Executive / Commercial ('Manager & Admin' for JL6+ managers and Admin, blocked for standard Employee role)."
+  },
+  {
+    "user_input": "Which mandatory metadata fields are required before a document can be indexed into the Enterprise GPT vector store?",
+    "reference": "Documents must pass intake validation for doc_id, doc_name, department, owner, access_scope, effective_date, and expiry_date before being indexed into the Enterprise GPT vector store."
+  },
+  {
+    "user_input": "How often must asset owners recertify document access scopes, and what is required for a temporary cross-departmental exception?",
+    "reference": "Asset Owners must review and recertify document access scopes every 90 calendar days. Temporary cross-departmental access to a Department Only collection requires written approval from both the owning Department Head and the CISO via the Exception Management workflow."
+  },
+  {
+    "user_input": "What is the reporting timeline for a cybersecurity and privacy breach, and what is the regulatory notification window?",
+    "reference": "Actual or suspected cybersecurity and privacy breaches involving personal data must be reported immediately within 4 hours of discovery (to CISO and DPO via ICERT@infosys.com or privacy@infosys.com) so the DPO can meet the 72-hour regulatory notification window."
+  },
+  {
+    "user_input": "What are the response and escalation timelines for a Delivery Severity-1 (P1) outage?",
+    "reference": "For a Delivery Severity-1 (P1) outage, ServiceNow MIM and a Teams bridge must open within 15 minutes, the Account Delivery Head must be notified within 30 minutes, executive status updates are sent every 60 minutes, preliminary RCA is due in 24 hours, and final 5-Why RCA is due in 3 business days."
+  },
+  {
+    "user_input": "How is LTIFR calculated, and how many man-days are assigned per fatality in safety telemetry?",
+    "reference": "LTIFR is calculated as (Number of LTI * 1,000,000) / Total Man-Hours Worked, using 1,000,000 man-hours worked as the denominator and assigning 6,000 man-days lost per fatality."
+  },
+  {
+    "user_input": "How must Sensitive Personal Data be handled before indexing documents into enterprise RAG or AI vector stores?",
+    "reference": "Before indexing documents into enterprise RAG or AI vector stores, Sensitive Personal Data (such as Aadhaar, PAN, SSN, passport numbers, bank accounts, and biometric or health data) must be scrubbed or masked with [REDACTED_PII]."
+  },
+  {
+    "user_input": "What are the MCP connectors available in Enterprise GPT and what domains do they cover?",
+    "reference": "Enterprise GPT routes queries across four MCP connectors: mcp_hr_policy_store (HR Harmony policy, leave, travel, WFH, and handbook), mcp_delivery_sops (P1 incident SOPs, onboarding, and release gates), mcp_eng_runbooks (Kubernetes runbooks, SEED security, and FinOps), and mcp_sales_playbooks (Topaz playbooks and commercial pricing matrix)."
+  },
+  {
+    "user_input": "What is the company policy on cryptocurrency trading bonuses and personal stock margin loans?",
+    "reference": "I do not have information on cryptocurrency trading bonuses or personal stock margin loans in the provided policy documents."
+  }
+]
