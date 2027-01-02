@@ -1,0 +1,6 @@
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# Only ignore B008 because FastAPI idioms require Depends()/File()/Form() in parameter defaults.
+ignore = ["B008"]

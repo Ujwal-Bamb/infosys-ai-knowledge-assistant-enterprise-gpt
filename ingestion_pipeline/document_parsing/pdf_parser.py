@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pymupdf
 
 
@@ -21,7 +22,7 @@ def extract_text_from_pdf(file_path: str) -> list[dict]:
                         "page_number": page_number,
                         "text": text,
                     })
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Wrap pymupdf parsing errors as ValueError with filename
         raise ValueError(f"Failed to read PDF file '{path.name}': {exc}")
 
     return pages

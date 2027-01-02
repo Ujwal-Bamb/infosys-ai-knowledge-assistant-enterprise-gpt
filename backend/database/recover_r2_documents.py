@@ -305,7 +305,7 @@ def run_recovery(
 
     try:
         pdf_objects = list_r2_pdf_objects(r2_client, bucket_name, prefix=prefix)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Top-level CLI error handler for R2 list failures
         print(f"ERROR: Failed to list Cloudflare R2 objects: {type(exc).__name__}: {exc}")
         return 3
 
@@ -381,7 +381,7 @@ def run_recovery(
                     f"chunks={result['total_chunks']} | "
                     f"embedded={result['embeddings_generated']}"
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - Isolate per-PDF failure so remaining PDFs recover
                 failed.append((key, f"{type(exc).__name__}: {exc}"))
                 print(
                     f"[{idx}/{len(to_process)}] FAILED | key={key} | "

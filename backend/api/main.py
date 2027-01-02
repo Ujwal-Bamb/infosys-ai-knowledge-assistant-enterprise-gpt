@@ -1,7 +1,8 @@
-import boto3
-from fastapi.responses import StreamingResponse
 import json
 import os
+from contextlib import asynccontextmanager
+
+import boto3
 from fastapi import (
     Depends,
     FastAPI,
@@ -12,6 +13,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -19,7 +21,10 @@ from ai_workflows.grounded_synthesis.answer_service import (
     NOT_AVAILABLE_MESSAGE,
     generate_answer,
 )
-from ai_workflows.rag_retrieval.retrieval_service import search_similar_chunks
+from ai_workflows.rag_retrieval.retrieval_service import (
+    PUBLIC_ACCESS_SCOPES,
+    search_similar_chunks,
+)
 from backend.auth.dependencies import get_current_user
 from backend.auth.permissions import require_admin
 from backend.auth.schemas import PasswordChangeRequest, UserLogin, UserRegister
@@ -27,6 +32,7 @@ from backend.auth.service import change_user_password, login_user, register_user
 from backend.auth.token import create_access_token
 from backend.database.dependencies import get_db
 from backend.database.models import Base, Document, QueryHistory
+from backend.services.audit_service import log_audit_event
 from backend.services.document_schemas import DocumentResponse
 from backend.services.document_service import delete_document_by_id, save_document
 from backend.services.query_schemas import (
@@ -36,10 +42,22 @@ from backend.services.query_schemas import (
     QueryResponse,
 )
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        from backend.database.connection import engine
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:  # noqa: BLE001 - Keep API startup alive if DB is temporarily unreachable
+        print(f"Startup table creation warning: {exc}")
+    yield
+
+
 app = FastAPI(
     title="Infosys AI Knowledge Assistant",
     description="AI-powered enterprise knowledge assistant",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Enable CORS for local development and Vercel frontend deployment
@@ -59,15 +77,6 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-def on_startup():
-    try:
-        from backend.database.connection import engine
-        Base.metadata.create_all(bind=engine)
-    except Exception as exc:
-        print(f"Startup table creation warning: {exc}")
-
-
 @app.get("/")
 def root():
     return {"message": "Infosys AI Knowledge Assistant API"}
@@ -85,6 +94,14 @@ def register(
 ):
     try:
         new_user = register_user(user_data, db)
+        log_audit_event(
+            db=db,
+            user_id=new_user.id,
+            action="user_registered",
+            resource_type="user",
+            resource_id=new_user.id,
+            details="Registered with role Employee",
+        )
 
         return {
             "message": "Registration successful",
@@ -109,6 +126,13 @@ def login(
     try:
         user = login_user(user_data, db)
         access_token = create_access_token(user.id)
+        log_audit_event(
+            db=db,
+            user_id=user.id,
+            action="login_succeeded",
+            resource_type="auth",
+            resource_id=user.id,
+        )
 
         return {
             "message": "Login successful",
@@ -123,6 +147,12 @@ def login(
         }
 
     except ValueError as error:
+        log_audit_event(
+            db=db,
+            action="login_failed",
+            resource_type="auth",
+            details=f"Failed login attempt for {user_data.email.strip().lower()}",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(error),
@@ -152,6 +182,13 @@ def change_password(
             new_password=request.new_password,
             db=db,
         )
+        log_audit_event(
+            db=db,
+            user_id=current_user.id,
+            action="password_changed",
+            resource_type="user",
+            resource_id=current_user.id,
+        )
         return {"message": "Password updated successfully"}
     except ValueError as error:
         raise HTTPException(
@@ -174,13 +211,13 @@ def list_documents(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """List all uploaded documents ordered by newest first with chunk and page counts."""
-    docs = (
-        db.query(Document)
-        .options(joinedload(Document.chunks))
-        .order_by(Document.uploaded_at.desc())
-        .all()
-    )
+    """List uploaded documents accessible to the user ordered newest first."""
+    docs_query = db.query(Document).options(joinedload(Document.chunks))
+    if not current_user.role or current_user.role.name != "Admin":
+        docs_query = docs_query.filter(
+            Document.access_scope.in_(PUBLIC_ACCESS_SCOPES)
+        )
+    docs = docs_query.order_by(Document.uploaded_at.desc()).all()
     result = []
     for doc in docs:
         page_count = max((c.page_number for c in doc.chunks), default=1)
@@ -209,6 +246,13 @@ def delete_document(
     db: Session = Depends(get_db),
 ):
     delete_document_by_id(doc_id=doc_id, db=db)
+    log_audit_event(
+        db=db,
+        user_id=current_user.id,
+        action="document_deleted",
+        resource_type="document",
+        resource_id=doc_id,
+    )
     return {"message": "Document deleted successfully"}
 
 
@@ -218,6 +262,7 @@ async def upload_document(
     title: str = Form(...),
     department: str = Form(...),
     document_type: str = Form(...),
+    access_scope: str = Form("all_users"),
     current_user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -228,6 +273,15 @@ async def upload_document(
         document_type=document_type,
         current_user=current_user,
         db=db,
+        access_scope=access_scope,
+    )
+    log_audit_event(
+        db=db,
+        user_id=current_user.id,
+        action="document_uploaded",
+        resource_type="document",
+        resource_id=result.get("document_id"),
+        details=f"department={result.get('department')}, access_scope={access_scope}",
     )
 
     return {
@@ -248,6 +302,21 @@ def view_document_file(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document not found",
+        )
+
+    is_admin = bool(current_user.role and current_user.role.name == "Admin")
+    if not is_admin and document.access_scope not in PUBLIC_ACCESS_SCOPES:
+        log_audit_event(
+            db=db,
+            user_id=current_user.id,
+            action="document_access_denied",
+            resource_type="document",
+            resource_id=doc_id,
+            details=f"Restricted access_scope={document.access_scope}",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this document",
         )
 
     # Validate configuration before creating the S3-compatible client.
@@ -340,11 +409,13 @@ def query_documents(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    user_role = current_user.role.name if current_user.role else "Employee"
     chunks = search_similar_chunks(
         db=db,
         query=request.question,
         top_k=request.top_k,
         department=request.department,
+        user_role=user_role,
     )
 
     # Remove duplicate sources from the same document and page
@@ -415,7 +486,7 @@ def get_query_history(
     for r in records:
         try:
             parsed = json.loads(r.sources_json) if r.sources_json else []
-        except Exception:
+        except (json.JSONDecodeError, TypeError):
             parsed = []
         results.append(
             QueryHistoryItem(
@@ -480,14 +551,21 @@ def get_dashboard_stats(
     db: Session = Depends(get_db),
 ):
     """Compute real database statistics and user query activity."""
-    total_docs = db.query(Document).count()
+    is_admin = bool(current_user.role and current_user.role.name == "Admin")
 
-    dept_count = (
-        db.query(func.count(func.distinct(Document.department)))
-        .filter(Document.department.isnot(None), Document.department != "")
-        .scalar()
-        or 0
+    docs_base = db.query(Document)
+    if not is_admin:
+        docs_base = docs_base.filter(Document.access_scope.in_(PUBLIC_ACCESS_SCOPES))
+
+    total_docs = docs_base.count()
+
+    dept_query = db.query(func.count(func.distinct(Document.department))).filter(
+        Document.department.isnot(None),
+        Document.department != "",
     )
+    if not is_admin:
+        dept_query = dept_query.filter(Document.access_scope.in_(PUBLIC_ACCESS_SCOPES))
+    dept_count = dept_query.scalar() or 0
 
     user_queries = (
         db.query(QueryHistory)
@@ -507,7 +585,7 @@ def get_dashboard_stats(
     for q in user_queries[:5]:
         try:
             parsed = json.loads(q.sources_json) if q.sources_json else []
-        except Exception:
+        except (json.JSONDecodeError, TypeError):
             parsed = []
         recent_queries_items.append(
             QueryHistoryItem(
@@ -521,12 +599,13 @@ def get_dashboard_stats(
             )
         )
 
+    recent_docs_query = db.query(Document).options(joinedload(Document.chunks))
+    if not is_admin:
+        recent_docs_query = recent_docs_query.filter(
+            Document.access_scope.in_(PUBLIC_ACCESS_SCOPES)
+        )
     recent_docs_entities = (
-        db.query(Document)
-        .options(joinedload(Document.chunks))
-        .order_by(Document.uploaded_at.desc())
-        .limit(5)
-        .all()
+        recent_docs_query.order_by(Document.uploaded_at.desc()).limit(5).all()
     )
     recent_docs_items = []
     for d in recent_docs_entities:

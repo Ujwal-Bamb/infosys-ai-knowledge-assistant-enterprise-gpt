@@ -1,16 +1,15 @@
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
 
 class DocumentResponse(BaseModel):
     id: int
-    document_id: Optional[str] = None
+    document_id: str | None = None
     title: str
     filename: str
-    department: Optional[str] = None
-    document_type: Optional[str] = None
+    department: str | None = None
+    document_type: str | None = None
     access_scope: str = "all_users"
     uploaded_at: datetime
     page_count: int = 1

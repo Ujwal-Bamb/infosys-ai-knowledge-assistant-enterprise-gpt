@@ -1,4 +1,3 @@
-
 import os
 import tempfile
 from pathlib import Path
@@ -14,7 +13,17 @@ from ingestion_pipeline.document_parsing.pdf_parser import extract_text_from_pdf
 from ingestion_pipeline.embedding_jobs.embedding_job import generate_document_embeddings
 
 ALLOWED_EXTENSIONS = {".pdf"}
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+ALLOWED_ACCESS_SCOPES = {"all_users", "admin_only"}
+
+
+def get_max_upload_size_mb() -> int:
+    """Return configured max upload size in MB, defaulting to 10."""
+    raw_value = os.getenv("MAX_UPLOAD_SIZE_MB", "10").strip()
+    try:
+        parsed = int(raw_value)
+        return parsed if parsed > 0 else 10
+    except ValueError:
+        return 10
 
 
 def get_r2_client():
@@ -58,10 +67,20 @@ async def save_document(
             detail="Uploaded file is empty",
         )
 
-    if len(content) > MAX_FILE_SIZE:
+    max_upload_mb = get_max_upload_size_mb()
+    max_file_size = max_upload_mb * 1024 * 1024
+
+    if len(content) > max_file_size:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File size exceeds 10 MB limit",
+            detail=f"File size exceeds {max_upload_mb} MB limit",
+        )
+
+    normalized_scope = (access_scope or "all_users").strip().lower()
+    if normalized_scope not in ALLOWED_ACCESS_SCOPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid access_scope. Allowed values: all_users, admin_only",
         )
 
     stored_filename = f"{uuid4().hex}.pdf"
@@ -112,7 +131,7 @@ async def save_document(
             document_type=document_type.strip() if document_type else "SOP",
             storage_key=storage_key,
             uploaded_by=current_user.id,
-            access_scope=access_scope,
+            access_scope=normalized_scope,
         )
 
         db.add(document)
@@ -155,7 +174,7 @@ async def save_document(
             try:
                 db.delete(document)
                 db.commit()
-            except Exception:
+            except Exception:  # noqa: BLE001 - Best-effort DB cleanup during upload rollback
                 db.rollback()
 
         if uploaded_to_r2:
@@ -164,8 +183,11 @@ async def save_document(
                     Bucket=bucket_name,
                     Key=storage_key,
                 )
-            except Exception:
-                pass
+            except Exception as cleanup_exc:  # noqa: BLE001 - Best-effort R2 cleanup during upload rollback
+                print(
+                    f"Warning: R2 rollback delete failed for key={storage_key!r}: "
+                    f"{type(cleanup_exc).__name__}"
+                )
 
         raise
 
@@ -184,17 +206,15 @@ def delete_document_by_id(doc_id: int, db: Session) -> None:
             detail="Document not found",
         )
 
-    if document.storage_key:
+    bucket_name = os.getenv("R2_BUCKET_NAME")
+    if document.storage_key and bucket_name:
         try:
             get_r2_client().delete_object(
-                Bucket=os.getenv("R2_BUCKET_NAME"),
+                Bucket=bucket_name,
                 Key=document.storage_key,
             )
-        except Exception:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Could not delete document from cloud storage",
-            )
+        except Exception as exc:  # noqa: BLE001 - Do not block DB deletion if R2 object is already missing
+            print(f"Warning: R2 delete skipped for key={document.storage_key!r}: {exc}")
 
     db.delete(document)
     db.commit()

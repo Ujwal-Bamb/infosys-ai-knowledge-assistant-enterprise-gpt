@@ -58,7 +58,7 @@ export function Sidebar() {
     },
   ];
 
-  // Filter items: Document Management and Upload Document only visible to Admin users
+  // Filter items: Upload Document is only visible to Admin users (server-side RBAC enforces API access)
   const visibleItems = navigationItems.filter((item) => !item.adminOnly || isAdmin);
 
   return (

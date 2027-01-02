@@ -21,6 +21,7 @@ Usage:
 import getpass
 import re
 import sys
+
 from sqlalchemy.orm import Session
 
 from backend.auth.security import hash_password
@@ -151,7 +152,7 @@ def interactive_seed() -> None:
     except ValueError as err:
         print(f"\n❌ Validation Error: {err}")
         sys.exit(1)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Top-level CLI error handler
         print(f"\n❌ Unexpected Failure: {exc}")
         sys.exit(1)
 
