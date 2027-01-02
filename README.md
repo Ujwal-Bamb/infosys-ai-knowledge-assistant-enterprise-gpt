@@ -85,27 +85,27 @@ flowchart TD
     end
 
     %% Client Interactions
-    UI -->|HTTPS / JWT Bearer| FastAPI
+    UI -->|"HTTPS / JWT Bearer"| FastAPI
     FastAPI --> AuthRouter
     FastAPI --> DocRouter
     FastAPI --> QueryRouter
     FastAPI --> AnalyticsRouter
 
     %% Document Ingestion Flow
-    DocRouter -->|Presign / Store Raw PDF| CloudflareR2
+    DocRouter -->|"Presign / Store Raw PDF"| CloudflareR2
     DocRouter --> PyMuPDF
     PyMuPDF --> TextChunker
     TextChunker --> GeminiEmbed
-    GeminiEmbed -->|Batch Vector Embeddings| PGVector
-    DocRouter -->|Store Metadata| PostgresDB
+    GeminiEmbed -->|"Batch Vector Embeddings"| PGVector
+    DocRouter -->|"Store Metadata"| PostgresDB
 
     %% Query & Retrieval Flow
-    QueryRouter -->|1. Generate Query Vector| GeminiEmbed
-    GeminiEmbed -->|2. 1536-dim Query Vector| PGVector
-    PGVector -->|3. Top-k chunks with similarity above 0.60| QueryRouter
-    QueryRouter -->|4. Context + Strict Prompt| AntiHallucination
+    QueryRouter -->|"1. Generate Query Vector"| GeminiEmbed
+    GeminiEmbed -->|"2. 1536-dim Query Vector"| PGVector
+    PGVector -->|"3. Top-k Chunks (similarity >= 0.60)"| QueryRouter
+    QueryRouter -->|"4. Context + Strict Prompt"| AntiHallucination
     AntiHallucination --> GeminiLLM
-    GeminiLLM -->|5. Grounded Answer + Citations| ChatUI
+    GeminiLLM -->|"5. Grounded Answer + Citations"| ChatUI
 ```
 
 ### End-to-End Execution Flow

@@ -1,24 +1,31 @@
+import pymupdf
+import pytest
 
-from ingestion_pipeline.document_parsing.pdf_parser import extract_text_from_pdf
 from ingestion_pipeline.chunking.text_chunker import chunk_text
+from ingestion_pipeline.document_parsing.pdf_parser import extract_text_from_pdf
 
-pdf_path = (
-    "data/uploads/"
-    "b71bace9ad6f4836aadbe2a13c659a1c.pdf"
-)
 
-pages = extract_text_from_pdf(pdf_path)
+@pytest.fixture
+def multi_chunk_pdf(tmp_path):
+    pdf_path = tmp_path / "multi_chunk.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    paragraph = (
+        "Infosys enterprise knowledge management policy defines how internal "
+        "documents are ingested, indexed, and retrieved securely. "
+    ) * 15
+    page.insert_textbox(pymupdf.Rect(50, 50, 550, 750), paragraph)
+    doc.save(pdf_path)
+    doc.close()
+    return pdf_path
 
-chunks = chunk_text(
-    pages,
-    chunk_size=1000,
-    chunk_overlap=200
-)
 
-print("Total pages:", len(pages))
-print("Total chunks:", len(chunks))
+def test_chunk_text_from_pdf(multi_chunk_pdf):
+    pages = extract_text_from_pdf(str(multi_chunk_pdf))
+    chunks = chunk_text(pages, chunk_size=300, chunk_overlap=50)
 
-for chunk in chunks[:3]:
-    print("\nChunk index:", chunk["chunk_index"])
-    print("Page number:", chunk["page_number"])
-    print("Content:", chunk["content"][:200])
+    assert len(pages) == 1
+    assert len(chunks) > 1
+    assert [c["chunk_index"] for c in chunks] == list(range(len(chunks)))
+    assert all(c["page_number"] == 1 for c in chunks)
+    assert all(c["content"].strip() for c in chunks)

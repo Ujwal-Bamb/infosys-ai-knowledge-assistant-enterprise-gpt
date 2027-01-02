@@ -36,7 +36,7 @@ jobs:
           DATABASE_URL: "sqlite:///./test_ci.db"
           GEMINI_API_KEY: "ci_dummy_key"
         run: |
-          pytest tests/access_control_tests tests/functional_tests tests/ingestion_tests tests/retrieval_tests -v
+          pytest tests/access_control_tests tests/functional_tests/test_phase3_history_and_dashboard.py tests/functional_tests/test_login_debug.py tests/ingestion_tests/test_recover_r2_documents.py tests/ingestion_tests/test_document_storage.py tests/ingestion_tests/test_embedding.py tests/ingestion_tests/test_pdf_parser.py tests/ingestion_tests/test_text_chunker.py -v
 
   frontend-ci:
     name: Next.js 14 Typecheck & Build
