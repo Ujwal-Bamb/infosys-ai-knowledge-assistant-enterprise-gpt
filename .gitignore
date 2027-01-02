@@ -41,3 +41,4 @@ Thumbs.db
 # Testing and coverage
 .coverage
 htmlcov/
+.neon
