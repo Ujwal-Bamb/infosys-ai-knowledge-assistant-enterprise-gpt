@@ -102,7 +102,7 @@ flowchart TD
     %% Query & Retrieval Flow
     QueryRouter -->|1. Generate Query Vector| GeminiEmbed
     GeminiEmbed -->|2. 1536-dim Query Vector| PGVector
-    PGVector -->|3. Top-k Chunks (Sim >= 0.60)| QueryRouter
+    PGVector -->|3. Top-k chunks with similarity above 0.60| QueryRouter
     QueryRouter -->|4. Context + Strict Prompt| AntiHallucination
     AntiHallucination --> GeminiLLM
     GeminiLLM -->|5. Grounded Answer + Citations| ChatUI
