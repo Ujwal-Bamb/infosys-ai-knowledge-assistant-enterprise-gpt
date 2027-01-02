@@ -1,5 +1,4 @@
 
-from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -8,13 +7,15 @@ from backend.services.embedding_service import generate_embedding
 
 SIMILARITY_THRESHOLD = 0.60
 DISTANCE_THRESHOLD = 1.0 - SIMILARITY_THRESHOLD
+PUBLIC_ACCESS_SCOPES = ("all_users", "public", "internal")
 
 
 def search_similar_chunks(
     db: Session,
     query: str,
     top_k: int = 4,
-    department: Optional[str] = None,
+    department: str | None = None,
+    user_role: str = "Employee",
 ) -> list[dict]:
     """Search pgvector for document chunks matching the query."""
     if db.bind and db.bind.dialect.name != "postgresql":
@@ -46,6 +47,11 @@ def search_similar_chunks(
     if department and department.strip():
         db_query = db_query.filter(
             Document.department.ilike(department.strip())
+        )
+
+    if (user_role or "").strip() != "Admin":
+        db_query = db_query.filter(
+            Document.access_scope.in_(PUBLIC_ACCESS_SCOPES)
         )
 
     results = db_query.order_by(distance_expression).limit(top_k).all()

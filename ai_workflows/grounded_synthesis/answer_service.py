@@ -81,7 +81,7 @@ ANSWER:
 
         return answer.strip()
 
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - Return graceful fallback message on Gemini/network errors
         print("\n--- GEMINI GENERATION ERROR ---")
         traceback.print_exc()
         print(f"LLM Error Details: {error}")

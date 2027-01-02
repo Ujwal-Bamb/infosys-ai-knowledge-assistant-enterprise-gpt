@@ -1,7 +1,7 @@
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from dotenv import load_dotenv
 from jose import JWTError, jwt
@@ -19,7 +19,7 @@ def create_access_token(user_id: int) -> str:
     if not SECRET_KEY:
         raise ValueError("SECRET_KEY is not configured in the .env file")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
     payload = {
@@ -31,7 +31,7 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def verify_access_token(token: str) -> Optional[Dict[str, Any]]:
+def verify_access_token(token: str) -> dict[str, Any] | None:
     """Verify a JWT token and return its payload, or None if invalid/expired."""
     if not SECRET_KEY:
         raise ValueError("SECRET_KEY is not configured in the .env file")

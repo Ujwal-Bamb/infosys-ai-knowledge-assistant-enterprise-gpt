@@ -15,7 +15,7 @@ def initialize_database() -> None:
 
     print("Database tables created successfully!")
     print("Registered Tables:")
-    for table_name in Base.metadata.tables.keys():
+    for table_name in Base.metadata.tables:
         print(f" - {table_name}")
 
 

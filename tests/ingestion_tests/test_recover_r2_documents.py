@@ -1,4 +1,5 @@
 import io
+import uuid
 from unittest.mock import MagicMock
 
 from backend.auth.security import hash_password
@@ -51,7 +52,7 @@ def test_recover_single_document_skips_and_resumes_without_r2_writes(monkeypatch
         admin_role = db.query(Role).filter(Role.name == "Admin").first()
         admin = User(
             full_name="Recovery Admin",
-            email="recover_admin_test@infosys.com",
+            email=f"recover_admin_{uuid.uuid4().hex[:8]}@infosys.com",
             hashed_password=hash_password("TestPass123!"),
             role_id=admin_role.id,
             is_active=True,
@@ -60,7 +61,17 @@ def test_recover_single_document_skips_and_resumes_without_r2_writes(monkeypatch
         db.commit()
         db.refresh(admin)
 
-        assert find_existing_admin(db).id == admin.id
+        expected_admin = (
+            db.query(User)
+            .filter(User.role_id == admin_role.id, User.is_active.is_(True))
+            .order_by(User.id.asc())
+            .first()
+        )
+        found_admin = find_existing_admin(db)
+        assert found_admin is not None
+        assert found_admin.id == expected_admin.id
+        assert found_admin.is_active is True
+        assert found_admin.role.name == "Admin"
 
         # Case 1: New recovery creates admin_only record & chunks (mock parser/chunker/embed)
         r2_client = MagicMock()
